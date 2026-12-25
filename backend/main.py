@@ -1,7 +1,8 @@
 import os
+import secrets
 import httpx
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from groq import Groq
@@ -22,6 +23,9 @@ from backend.agent.tools import (
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+
+# Secret for /tools/execute. If not set, the route stays locked.
+TOOL_KEY = os.getenv("TOOL_KEY")
 
 
 if not GROQ_API_KEY:
@@ -61,15 +65,11 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-
     allow_origins=[
         "https://ekanshsinghvns2010.github.io"
     ],
-
     allow_credentials=False,
-
     allow_methods=["*"],
-
     allow_headers=["*"],
 )
 
@@ -140,18 +140,13 @@ IMPORTANT:
 
 
 # ============================================================
-# WORKSPACE
+# WORKSPACE + EXECUTOR
 # ============================================================
 
 WORKSPACE = os.getenv(
     "VOLBY_WORKSPACE",
     "workspace"
 )
-
-
-# ============================================================
-# EXECUTOR
-# ============================================================
 
 executor = VolbyExecutor(
     workspace=WORKSPACE
@@ -163,121 +158,64 @@ executor = VolbyExecutor(
 # ============================================================
 
 class ChatRequest(BaseModel):
-
     messages: list
-
     model: str = "groq"
 
 
 class ToolRequest(BaseModel):
-
     tool: str
-
-    arguments: dict = Field(
-        default_factory=dict
-    )
-
+    arguments: dict = Field(default_factory=dict)
 
 # ============================================================
-# ROOT
+# ROOT + HEALTH
 # ============================================================
 
 @app.get("/")
 async def root():
-
     return {
-
-        "message":
-            "Volby AI backend is running!",
-
-        "agent":
-            "disabled",
-
-        "mode":
-            "normal_chat",
-
-        "status":
-            "online"
-
+        "message": "Volby AI backend is running!",
+        "agent": "disabled",
+        "mode": "normal_chat",
+        "status": "online"
     }
 
-
-# ============================================================
-# HEALTH
-# ============================================================
 
 @app.get("/health")
 async def health():
-
     return {
-
-        "status":
-            "healthy",
-
-        "agent":
-            "disabled",
-
-        "executor":
-            "ready",
-
-        "workspace":
-            str(
-                executor.workspace
-            )
-
+        "status": "healthy",
+        "agent": "disabled",
+        "executor": "ready",
+        "workspace": str(executor.workspace)
     }
 
 
 # ============================================================
-# MODELS
+# MODELS + TOOLS
 # ============================================================
 
 @app.get("/models")
 async def get_models():
-
     return {
-
         "models": [
-
             {
-                "id":
-                    "groq",
-
-                "name":
-                    "Groq Compound",
-
-                "provider":
-                    "Groq"
+                "id": "groq",
+                "name": "Groq Compound",
+                "provider": "Groq"
             },
-
             {
-                "id":
-                    "openrouter",
-
-                "name":
-                    "GPT-OSS 120B",
-
-                "provider":
-                    "OpenRouter"
+                "id": "openrouter",
+                "name": "GPT-OSS 120B",
+                "provider": "OpenRouter"
             }
-
         ]
-
     }
 
 
-# ============================================================
-# AVAILABLE TOOLS
-# ============================================================
-
 @app.get("/tools")
 async def get_tools():
-
     return {
-
-        "tools":
-            get_tool_descriptions()
-
+        "tools": get_tool_descriptions()
     }
 
 
@@ -286,312 +224,144 @@ async def get_tools():
 # ============================================================
 
 @app.post("/chat")
-async def chat(
-    request: ChatRequest
-):
+async def chat(request: ChatRequest):
 
     selected_model = request.model
-
-
-    # ========================================================
-    # GET LAST USER MESSAGE
-    # ========================================================
-
     user_message = ""
 
-
     if request.messages:
-
         last_message = request.messages[-1]
 
-
-        if isinstance(
-            last_message,
-            dict
-        ):
-
-            user_message = last_message.get(
-                "content",
-                ""
-            )
-
+        if isinstance(last_message, dict):
+            user_message = last_message.get("content", "")
 
     user_message = user_message.strip()
 
-
     if not user_message:
-
         raise HTTPException(
-
             status_code=400,
-
-            detail=
-                "Message cannot be empty."
-
+            detail="Message cannot be empty."
         )
 
-
-    # ========================================================
-    # NORMAL CHAT ONLY
-    # ========================================================
-
     messages = [
-
-        {
-            "role":
-                "system",
-
-            "content":
-                SYSTEM_PROMPT
-
-        },
-
+        {"role": "system", "content": SYSTEM_PROMPT},
         *request.messages
-
     ]
 
-
-    # ========================================================
-    # VOLBY — GROQ COMPOUND
-    # ========================================================
+    # ---------------- GROQ COMPOUND ----------------
 
     if selected_model == "groq":
 
         try:
-
-            response = (
-                groq_client
-                .chat
-                .completions
-                .create(
-
-                    model=
-                        "groq/compound",
-
-                    messages=
-                        messages,
-
-                    temperature=0.7,
-
-                    max_tokens=8192
-
-                )
+            response = groq_client.chat.completions.create(
+                model="groq/compound",
+                messages=messages,
+                temperature=0.7,
+                max_tokens=8192
             )
-
-
-            answer = (
-                response
-                .choices[0]
-                .message
-                .content
-            )
-
 
             return {
-
-                "response":
-                    answer,
-
-                "model_used":
-                    "Groq Compound",
-
-                "mode":
-                    "chat"
-
+                "response": response.choices[0].message.content,
+                "model_used": "Groq Compound",
+                "mode": "chat"
             }
 
-
         except Exception as error:
-
-            print(
-                "Groq error:",
-                error
-            )
-
+            print("Groq error:", error)
 
             raise HTTPException(
-
                 status_code=500,
-
-                detail=
-                    f"Groq model failed: {error}"
-
+                detail=f"Groq model failed: {error}"
             )
 
-
-    # ========================================================
-    # VOLBY PRO — OPENROUTER
-    # ========================================================
+    # ---------------- OPENROUTER ----------------
 
     elif selected_model == "openrouter":
 
         try:
-
             headers = {
-
-                "Authorization":
-                    (
-                        "Bearer "
-                        + OPENROUTER_API_KEY
-                    ),
-
-                "Content-Type":
-                    "application/json",
-
+                "Authorization": "Bearer " + OPENROUTER_API_KEY,
+                "Content-Type": "application/json",
                 "HTTP-Referer":
-                    (
-                        "https://"
-                        "ekanshsinghvns2010.github.io/"
-                        "volby-ai/"
-                    ),
-
-                "X-Title":
-                    "Volby AI"
-
+                    "https://ekanshsinghvns2010.github.io/volby-ai/",
+                "X-Title": "Volby AI"
             }
-
 
             payload = {
-
-                "model":
-                    "openrouter/free",
-
-                "messages":
-                    messages,
-
-                "temperature":
-                    0.7,
-
-                "max_tokens":
-                    8000
-
+                "model": "openrouter/free",
+                "messages": messages,
+                "temperature": 0.7,
+                "max_tokens": 8000
             }
 
-
-            async with httpx.AsyncClient(
-                timeout=60.0
-            ) as http_client:
-
+            async with httpx.AsyncClient(timeout=60.0) as http_client:
                 response = await http_client.post(
-
                     "https://openrouter.ai/api/v1/chat/completions",
-
-                    headers=
-                        headers,
-
-                    json=
-                        payload
-
+                    headers=headers,
+                    json=payload
                 )
-
 
             if response.status_code != 200:
-
                 print(
-
                     "OpenRouter error:",
-
                     response.status_code,
-
                     response.text
-
                 )
-
 
                 raise HTTPException(
-
-                    status_code=
-                        response.status_code,
-
-                    detail=
-                        response.text
-
+                    status_code=response.status_code,
+                    detail=response.text
                 )
-
 
             data = response.json()
 
-
-            answer = (
-                data["choices"][0]
-                ["message"]["content"]
-            )
-
-
             return {
-
-                "response":
-                    answer,
-
-                "model_used":
-                    "GPT-OSS 120B",
-
-                "mode":
-                    "chat"
-
+                "response": data["choices"][0]["message"]["content"],
+                "model_used": "GPT-OSS 120B",
+                "mode": "chat"
             }
 
-
         except HTTPException:
-
             raise
 
-
         except Exception as error:
-
-            print(
-                "OpenRouter error:",
-                error
-            )
-
+            print("OpenRouter error:", error)
 
             raise HTTPException(
-
                 status_code=500,
-
-                detail=
-                    f"OpenRouter model failed: {error}"
-
+                detail=f"OpenRouter model failed: {error}"
             )
 
-
-    # ========================================================
-    # INVALID MODEL
-    # ========================================================
+    # ---------------- INVALID MODEL ----------------
 
     else:
-
         raise HTTPException(
-
             status_code=400,
-
-            detail=
-                "Invalid model selected."
-
+            detail="Invalid model selected."
         )
 
 
 # ============================================================
-# DIRECT TOOL EXECUTION
+# DIRECT TOOL EXECUTION (PROTECTED)
 # ============================================================
 
 @app.post("/tools/execute")
 async def run_tool(
-    request: ToolRequest
+    request: ToolRequest,
+    x_tool_key: str = Header(default="")
 ):
 
-    result = execute_tool(
+    if not TOOL_KEY or not secrets.compare_digest(
+        x_tool_key.encode(),
+        TOOL_KEY.encode()
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Not allowed."
+        )
 
-        executor=
-            executor,
-
-        tool_name=
-            request.tool,
-
-        arguments=
-            request.arguments
-
+    return execute_tool(
+        executor=executor,
+        tool_name=request.tool,
+        arguments=request.arguments
     )
-
-
-    return result
