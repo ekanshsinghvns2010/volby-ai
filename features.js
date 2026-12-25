@@ -22,6 +22,18 @@
         return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160;
     };
 
+    // Forces a perfect circle, whatever the stylesheet says
+    function makeCircle(el, size) {
+        Object.assign(el.style, {
+            width: size + "px", height: size + "px",
+            minWidth: size + "px", minHeight: size + "px",
+            flex: "0 0 " + size + "px",
+            padding: "0", borderRadius: "50%", cursor: "pointer",
+            display: "inline-flex", alignItems: "center",
+            justifyContent: "center", fontSize: "20px"
+        });
+    }
+
     function paint(t) {
         const s = document.body.style;
         VARS.forEach(v => s.removeProperty(v));
@@ -55,9 +67,9 @@
     /* ---------- Themes ---------- */
 
     const themeModal = makeModal("Themes", `
-        <div class="swatches"></div>
+        <div class="swatches" style="display:flex;flex-wrap:wrap;gap:16px"></div>
         <div class="editor" hidden>
-            <div class="preview"></div>
+            <div class="preview" style="height:80px;border-radius:20px"></div>
             <label>Color 1 <input type="color" class="c1" value="#ff5f9e"></label>
             <label>Color 2 <input type="color" class="c2" value="#6a5cff"></label>
             <label>Angle <input type="range" class="angle" min="0" max="360" value="135"></label>
@@ -76,7 +88,12 @@
         const b = document.createElement("button");
         b.type = "button";
         b.className = "swatch" + (selected ? " selected" : "");
+        makeCircle(b, 50);
         b.style.background = background;
+        b.style.border = "2px solid var(--border)";
+        if (selected) {
+            b.style.boxShadow = "0 0 0 3px var(--surface), 0 0 0 5px var(--accent)";
+        }
         b.setAttribute("aria-label", label);
         b.addEventListener("click", onClick);
         $(".swatches").appendChild(b);
@@ -103,7 +120,7 @@
                 draw();
             });
         });
-        swatch("var(--surface-soft)", "Create theme", false, () => {
+        swatch("var(--soft, #eef1f8)", "Create theme", false, () => {
             editor.hidden = !editor.hidden;
             preview();
         }).textContent = "＋";
@@ -134,26 +151,39 @@
     const themeButton = document.createElement("button");
     themeButton.id = "theme-button";
     themeButton.type = "button";
+    themeButton.textContent = "🎨";
     themeButton.setAttribute("aria-label", "Change theme");
+    makeCircle(themeButton, 38);
+    themeButton.style.marginLeft = "auto";
+    themeButton.style.border = "2px solid var(--accent)";
     themeButton.addEventListener("click", () => {
         draw();
         themeModal.classList.add("open");
     });
-    document.getElementById("top-new-chat").before(themeButton);
+    const topNew = document.getElementById("top-new-chat");
+    topNew.before(themeButton);
+    topNew.style.marginLeft = "0";
 
     paint(data.list[data.active]);
 
-    /* ---------- Tools ---------- */
+    /* ---------- Sidebar buttons ---------- */
+
+    function sidebarButton(text, onClick) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "sidebar-button";
+        b.textContent = text;
+        b.addEventListener("click", () => {
+            closeSidebar();
+            onClick();
+        });
+        return b;
+    }
 
     const toolsModal = makeModal("Tools", `<div class="tools-list"></div>`);
     const list = toolsModal.querySelector(".tools-list");
 
-    const toolsButton = document.createElement("button");
-    toolsButton.type = "button";
-    toolsButton.className = "sidebar-button";
-    toolsButton.textContent = "🛠 Tools";
-    toolsButton.addEventListener("click", async () => {
-        closeSidebar();
+    async function showTools() {
         toolsModal.classList.add("open");
         list.textContent = "Loading… (the server may take a minute to wake)";
         try {
@@ -168,45 +198,10 @@
         } catch (err) {
             list.textContent = "Could not load tools: " + err.message;
         }
-    });
-    document.querySelector(".sidebar-bottom").prepend(toolsButton);
-    themeButton.textContent = "🎨";
+    }
 
-    const sideTheme = document.createElement("button");
-    sideTheme.type = "button";
-    sideTheme.className = "sidebar-button";
-    sideTheme.textContent = "🎨 Themes";
-    sideTheme.addEventListener("click", () => {
-        closeSidebar();
-        themeButton.click();
-    });
-    document.querySelector(".sidebar-bottom").prepend(sideTheme);
-    const css = document.createElement("style");
-    css.textContent = `
-        .swatches { display: flex; flex-wrap: wrap; gap: 14px; }
-        .swatches .swatch {
-            width: 48px; height: 48px; min-width: 48px; padding: 0;
-            flex: 0 0 48px; border-radius: 50%;
-            border: 2px solid var(--border);
-            color: var(--text); font-size: 22px; cursor: pointer;
-        }
-        .swatches .swatch.selected {
-            box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent);
-        }
-        #theme-button {
-            width: 38px; height: 38px; flex-shrink: 0; margin-left: auto;
-            border-radius: 50%; border: 2px solid var(--accent);
-            background: var(--surface-soft); cursor: pointer;
-        }
-        #theme-button + .top-new-chat { margin-left: 10px; border-radius: 50%; }
-        .editor:not([hidden]) { display: grid; gap: 12px; margin-top: 18px; }
-        .editor label { display: flex; justify-content: space-between; align-items: center; }
-        .preview { height: 80px; border-radius: 16px; }
-        .pill {
-            padding: 11px 18px; border-radius: 30px; cursor: pointer;
-            background: var(--accent); color: white; margin-top: 8px;
-        }
-        .pill[hidden] { display: none; }
-    `;
-    document.head.appendChild(css);
+    document.querySelector(".sidebar-bottom").prepend(
+        sidebarButton("🎨 Themes", () => themeButton.click()),
+        sidebarButton("🛠 Tools", showTools)
+    );
 })();
