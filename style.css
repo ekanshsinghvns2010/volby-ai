@@ -2265,14 +2265,28 @@ textarea {
         scroll-behavior:
             auto !important;
     }
-.theme-picker { display: flex; gap: 10px; padding: 4px 12px 12px; }
-.theme-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; }
-.tools-list { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+body { --grad: linear-gradient(135deg, var(--accent), #a855f7); }
 
-/* UI refresh */
-.brand-logo, .welcome-logo, .new-chat-button, .message.user .message-bubble {
-    background: linear-gradient(135deg, var(--accent), #a855f7);
-}
+#theme-button { width: 36px; height: 36px; flex-shrink: 0; margin-left: auto; border-radius: 50%; background: var(--grad); border: 3px solid var(--surface); box-shadow: 0 0 0 2px var(--accent); cursor: pointer; }
+#theme-button + .top-new-chat { margin-left: 12px; border-radius: 50%; }
+
+.swatches { display: flex; flex-wrap: wrap; gap: 14px; }
+.swatch { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--border); color: var(--text); font-size: 22px; cursor: pointer; }
+.swatch.selected { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent); }
+
+.editor:not([hidden]) { display: grid; gap: 12px; margin-top: 18px; }
+.editor label { display: flex; justify-content: space-between; align-items: center; }
+.preview { height: 80px; border-radius: 16px; }
+.pill { padding: 11px 18px; border-radius: 30px; background: var(--grad); color: var(--user-text); cursor: pointer; }
+.remove { margin-top: 16px; }
+
+.tool-card { padding: 12px 14px; margin-bottom: 8px; border-radius: 14px; background: var(--surface-soft); }
+.tool-card strong { display: block; text-transform: capitalize; }
+.tool-card small { color: var(--muted); }
+
+#main { background: var(--tint, none), var(--bg); }
+.composer-area { background: transparent; }
+.brand-logo, .welcome-logo, .new-chat-button, .message.user .message-bubble, .send-button:not(:disabled) { background: var(--grad); color: var(--user-text); }
 .composer { border-radius: 28px; }
 .send-button { border-radius: 50%; }
 .message.assistant .message-bubble { background: transparent; border: 0; box-shadow: none; padding-left: 0; }
