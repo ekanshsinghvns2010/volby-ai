@@ -181,4 +181,32 @@
         themeButton.click();
     });
     document.querySelector(".sidebar-bottom").prepend(sideTheme);
+    const css = document.createElement("style");
+    css.textContent = `
+        .swatches { display: flex; flex-wrap: wrap; gap: 14px; }
+        .swatches .swatch {
+            width: 48px; height: 48px; min-width: 48px; padding: 0;
+            flex: 0 0 48px; border-radius: 50%;
+            border: 2px solid var(--border);
+            color: var(--text); font-size: 22px; cursor: pointer;
+        }
+        .swatches .swatch.selected {
+            box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent);
+        }
+        #theme-button {
+            width: 38px; height: 38px; flex-shrink: 0; margin-left: auto;
+            border-radius: 50%; border: 2px solid var(--accent);
+            background: var(--surface-soft); cursor: pointer;
+        }
+        #theme-button + .top-new-chat { margin-left: 10px; border-radius: 50%; }
+        .editor:not([hidden]) { display: grid; gap: 12px; margin-top: 18px; }
+        .editor label { display: flex; justify-content: space-between; align-items: center; }
+        .preview { height: 80px; border-radius: 16px; }
+        .pill {
+            padding: 11px 18px; border-radius: 30px; cursor: pointer;
+            background: var(--accent); color: white; margin-top: 8px;
+        }
+        .pill[hidden] { display: none; }
+    `;
+    document.head.appendChild(css);
 })();
