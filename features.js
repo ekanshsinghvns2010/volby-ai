@@ -165,6 +165,111 @@
     topNew.style.marginLeft = "0";
 
     paint(data.list[data.active]);
+    /* ---------- Tools ---------- */
+
+    const toolsModal = makeModal("Tools", `<div class="tools-list"></div>`);
+    const list = toolsModal.querySelector(".tools-list");
+    let phoneFolder = null;
+
+    async function showTools() {
+        toolsModal.classList.add("open");
+        list.style.whiteSpace = "normal";
+        list.textContent = "Loading… (the server may take a minute to wake)";
+        try {
+            const res = await fetch(CONFIG.API_URL + "/tools");
+            if (!res.ok) throw new Error("Server error " + res.status);
+            const { tools } = await res.json();
+            list.innerHTML = tools.map(t => `
+                <button type="button" class="tool-card" data-tool="${escapeHTML(t.name)}"
+                    style="display:block;width:100%;text-align:left">
+                    <strong>${escapeHTML(t.name.replace(/_/g, " "))}</strong>
+                    <small>${escapeHTML(t.description)}</small>
+                </button>`).join("");
+        } catch (err) {
+            list.textContent = "Could not load tools: " + err.message;
+        }
+    }
+
+    async function getFolder() {
+        if (!window.showDirectoryPicker) {
+            throw new Error("Please use the latest Chrome on Android.");
+        }
+        if (!phoneFolder) {
+            phoneFolder = await window.showDirectoryPicker({ mode: "readwrite" });
+        }
+        return phoneFolder;
+    }
+
+    async function exists(dir, name) {
+        for await (const key of dir.keys()) {
+            if (key === name) return true;
+        }
+        return false;
+    }
+
+    async function runTool(name) {
+        try {
+            const root = await getFolder(); // shows Allow / Deny
+            list.style.whiteSpace = "pre-wrap";
+
+            if (name === "list_files") {
+                const items = [];
+                for await (const [n, h] of root.entries()) {
+                    items.push((h.kind === "directory" ? "📁 " : "📄 ") + n);
+                }
+                list.textContent = items.join("\n") || "Folder is empty.";
+                return;
+            }
+
+            const path = prompt("File or folder name:");
+            if (!path) return;
+            const parts = path.split("/").filter(Boolean);
+            const last = parts.pop();
+            if (!last) return;
+
+            let dir = root;
+            for (const part of parts) {
+                dir = await dir.getDirectoryHandle(part);
+            }
+
+            if (name === "file_exists") {
+                list.textContent = (await exists(dir, last)) ? "Yes, it exists." : "Not found.";
+            } else if (name === "create_directory") {
+                await dir.getDirectoryHandle(last, { create: true });
+                list.textContent = "Folder ready: " + path;
+            } else if (name === "read_file") {
+                const file = await (await dir.getFileHandle(last)).getFile();
+                list.textContent = await file.text();
+            } else if (name === "delete_file") {
+                await dir.getFileHandle(last); // files only
+                if (!confirm("Delete " + path + "?")) return;
+                await dir.removeEntry(last);
+                list.textContent = "Deleted: " + path;
+            } else if (name === "create_file" || name === "write_file") {
+                const there = await exists(dir, last);
+                if (there && name === "create_file") {
+                    throw new Error("File already exists.");
+                }
+                const content = prompt("Text to put in the file:");
+                if (content === null) return;
+                if (there && !confirm("Replace " + path + "?")) return;
+                const handle = await dir.getFileHandle(last, { create: true });
+                const writer = await handle.createWritable();
+                await writer.write(content);
+                await writer.close();
+                list.textContent = "Saved: " + path;
+            }
+        } catch (err) {
+            list.textContent = err.name === "AbortError"
+                ? "Permission not given."
+                : "Error: " + err.message;
+        }
+    }
+
+    list.addEventListener("click", e => {
+        const card = e.target.closest("[data-tool]");
+        if (card) runTool(card.dataset.tool);
+    });
 
     /* ---------- Sidebar buttons ---------- */
 
@@ -178,26 +283,6 @@
             onClick();
         });
         return b;
-    }
-
-    const toolsModal = makeModal("Tools", `<div class="tools-list"></div>`);
-    const list = toolsModal.querySelector(".tools-list");
-
-    async function showTools() {
-        toolsModal.classList.add("open");
-        list.textContent = "Loading… (the server may take a minute to wake)";
-        try {
-            const res = await fetch(CONFIG.API_URL + "/tools");
-            if (!res.ok) throw new Error("Server error " + res.status);
-            const { tools } = await res.json();
-            list.innerHTML = tools.map(t => `
-                <div class="tool-card">
-                    <strong>${escapeHTML(t.name.replace(/_/g, " "))}</strong>
-                    <small>${escapeHTML(t.description)}</small>
-                </div>`).join("");
-        } catch (err) {
-            list.textContent = "Could not load tools: " + err.message;
-        }
     }
 
     document.querySelector(".sidebar-bottom").prepend(
