@@ -170,4 +170,15 @@
         }
     });
     document.querySelector(".sidebar-bottom").prepend(toolsButton);
+    themeButton.textContent = "🎨";
+
+    const sideTheme = document.createElement("button");
+    sideTheme.type = "button";
+    sideTheme.className = "sidebar-button";
+    sideTheme.textContent = "🎨 Themes";
+    sideTheme.addEventListener("click", () => {
+        closeSidebar();
+        themeButton.click();
+    });
+    document.querySelector(".sidebar-bottom").prepend(sideTheme);
 })();
