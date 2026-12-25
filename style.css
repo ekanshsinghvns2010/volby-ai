@@ -2265,4 +2265,17 @@ textarea {
         scroll-behavior:
             auto !important;
     }
+.theme-picker { display: flex; gap: 10px; padding: 4px 12px 12px; }
+.theme-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); cursor: pointer; }
+.tools-list { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+
+/* UI refresh */
+.brand-logo, .welcome-logo, .new-chat-button, .message.user .message-bubble {
+    background: linear-gradient(135deg, var(--accent), #a855f7);
+}
+.composer { border-radius: 28px; }
+.send-button { border-radius: 50%; }
+.message.assistant .message-bubble { background: transparent; border: 0; box-shadow: none; padding-left: 0; }
+.message.assistant .message-content { max-width: 100%; }
+.suggestion { border-radius: 18px; }
 }
